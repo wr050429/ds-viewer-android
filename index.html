@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>DeepSeek 本地查看器</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#F6F4EF">
 <script>
 /*!
@@ -482,7 +483,7 @@ function renderImports() {
       };
       div.querySelector('.item-del').onclick = ev => {
         ev.stopPropagation();
-        deleteImport(imp.id, imp.name, imp.count);
+        deleteImport(imp.id, imp.name);
       };
       box.appendChild(div);
     }
@@ -802,13 +803,13 @@ async function deleteSessionByKey(key, title) {
 }
 
 // 删除整个导入（一个 ZIP）：删掉它的导入记录和全部会话，并清理相关收藏
-async function deleteImport(importId, name, count) {
-  if (!confirm(`删除导入「${name}」及其 ${count} 个会话？此操作只影响本地查看器数据。`)) return;
+async function deleteImport(importId, name) {
   const keys = await new Promise(r => {
     const tx = db.transaction('sessions', 'readonly');
     const req = tx.objectStore('sessions').index('importId').getAllKeys(importId);
     req.onsuccess = () => r(req.result || []);
   });
+  if (!confirm(`删除导入「${name}」及其 ${keys.length} 个会话？此操作只影响本地查看器数据。`)) return;
   await deleteSessionsFromDB(keys);
   const tx2 = db.transaction('imports', 'readwrite');
   tx2.objectStore('imports').delete(importId);
