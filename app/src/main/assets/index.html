@@ -5,96 +5,172 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>DeepSeek 本地查看器</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#F6F4EF">
 <script src="./jszip.min.js"></script>
 <script src="./marked.min.js"></script><!-- marked v15.0.12, local copy of the unversioned jsdelivr URL -->
 <script src="./purify.min.js"></script>
 <style>
 :root {
-  --bg: #F6F4EF;
-  --sidebar: #EFECE5;
-  --panel: #FFFFFF;
+  --bg: #F7F3EC;
+  --sidebar: #F1EBDD;
+  --panel: #FFFDF8;
   --text: #2B2A27;
-  --muted: #6B675F;
-  --weak: #8A857C;
-  --accent: #3D5A99;
-  --accent-hover: #2E4475;
-  --user-bg: #E3EAF6;
-  --border: #E2DDD3;
-  --hover: #E8E4DB;
-  --think-bg: #F1EEE7;
+  --muted: #7A7264;
+  --weak: #9A9284;
+  --accent: #33507E;
+  --accent-hover: #27405F;
+  --accent-soft: #E4EAF7;
+  --user-bg: #E4EAF7;
+  --amber: #C98A1B;
+  --amber-soft: #F7EBCB;
+  --danger: #C0392B;
+  --danger-soft: #FBE9E7;
+  --border: #E6DFD0;
+  --hover: #EAE3D3;
+  --think-bg: #F1EDE2;
   --highlight: #F3E2A8;
-  --code-bg: #F1EEE7;
+  --code-bg: #F1EDE2;
+  --shadow-sm: 0 1px 2px rgba(43,42,39,.06), 0 1px 3px rgba(43,42,39,.05);
+  --shadow-md: 0 4px 14px rgba(43,42,39,.10);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { overflow-x: hidden; }
 body {
   font-family: system-ui, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   background: var(--bg); color: var(--text); height: 100vh; overflow: hidden;
   display: flex; flex-direction: column; font-size: 16px; line-height: 1.7;
 }
+::selection { background: var(--amber-soft); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #D8CFB9; border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 header {
-  padding: 0 16px; height: 54px; background: var(--bg);
-  border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: center;
+  padding: 0 16px; min-height: 60px;
+  background: linear-gradient(180deg, #FBF8F1, var(--bg));
+  border-bottom: 1px solid var(--border); display: flex; gap: 12px; align-items: center;
 }
-header h1 { font-size: 15px; font-weight: 600; flex: 1; }
-button { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.logo {
+  width: 34px; height: 34px; border-radius: 11px; flex: none;
+  background: var(--accent); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; letter-spacing: .5px;
+  box-shadow: var(--shadow-sm); position: relative;
+}
+.logo::after {
+  content: ""; position: absolute; right: 5px; top: 5px;
+  width: 6px; height: 6px; border-radius: 50%; background: #E8B93C;
+}
+header h1 { font-size: 16px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+.subtitle { font-size: 12px; color: var(--muted); font-weight: 400; white-space: nowrap; }
+.header-spacer { flex: 1; }
+button { background: var(--accent); color: #fff; border: none; border-radius: 999px; padding: 7px 16px; font-size: 13.5px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-sm); transition: background .15s, transform .15s; }
 button:hover { background: var(--accent-hover); }
-button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+button:active { transform: translateY(1px); }
+button.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
 button.secondary:hover { background: var(--hover); }
-.layout { flex: 1; display: flex; overflow: hidden; }
-#sidebar { width: 280px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+button.danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #F0C9C4; }
+button.danger:hover { background: #F6D9D5; }
+.layout { flex: 1; display: flex; overflow: hidden; min-width: 0; }
+#sidebar { width: 292px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex: none; }
 @media (max-width: 700px) {
-  #sidebar { position: absolute; z-index: 10; height: 100%; transform: translateX(-100%); transition: transform .2s; }
+  #sidebar { position: absolute; z-index: 10; height: 100%; width: 300px; max-width: 86vw; transform: translateX(-102%); transition: transform .2s ease; box-shadow: var(--shadow-md); }
   #sidebar.open { transform: translateX(0); }
   #menu-btn { display: block !important; }
+  .subtitle { display: none; }
+  header { min-height: 56px; padding: 0 12px; gap: 8px; }
+  #chat { padding: 16px 12px !important; }
+  .message .avatar { width: 26px; height: 26px; font-size: 11px; }
+  .message.user { max-width: 88% !important; }
 }
-#menu-btn { display: none; background: none; color: var(--text); font-size: 20px; padding: 0 8px; }
-.tab-bar { display: flex; border-bottom: 1px solid var(--border); }
-.tab-bar button { flex: 1; background: none; color: var(--muted); border-radius: 0; padding: 10px 0; font-size: 13px; }
-.tab-bar button.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+#menu-btn { display: none; background: none; color: var(--text); font-size: 20px; padding: 0 8px; box-shadow: none; border-radius: 8px; }
+.tab-bar { display: flex; margin: 10px 12px 4px; background: #E7DFCE; border-radius: 999px; padding: 3px; gap: 2px; }
+.tab-bar button { flex: 1; background: none; color: var(--muted); border-radius: 999px; padding: 7px 0; font-size: 13px; box-shadow: none; }
+.tab-bar button.active { color: var(--accent); background: var(--panel); box-shadow: var(--shadow-sm); }
 .search-row { display: flex; gap: 6px; align-items: center; margin: 8px 12px; }
-#search-box { flex: 1; padding: 6px 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; color: var(--text); font-size: 14px; height: 32px; }
-#do-search-btn { height: 32px; font-size: 13px; border-radius: 16px; }
-#imports, #sessions, #search-results, #favorites { flex: 1; overflow-y: auto; }
-.session-item, .result-item, .import-item, .fav-item { padding: 10px 12px; margin: 2px 8px; border-radius: 8px; cursor: pointer; }
-.session-item:hover, .result-item:hover, .import-item:hover, .fav-item:hover { background: var(--hover); }
-.session-item.active { background: var(--hover); border-left: 3px solid var(--accent); }
-.session-item .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
-.meta { font-size: 12px; color: var(--weak); margin-top: 2px; }
-#main { flex: 1; display: flex; flex-direction: column; }
-#chat-toolbar { padding: 8px 16px; border-bottom: 1px solid var(--border); display: none; align-items: center; gap: 8px; background: var(--bg); }
-#current-title { flex: 1; font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#chat { flex: 1; overflow-y: auto; padding: 24px 16px; }
-.message { margin-bottom: 22px; max-width: 760px; margin-left: auto; margin-right: auto; }
-.message.user { max-width: 72%; }
-.message .bubble { padding: 12px 16px; border-radius: 14px; line-height: 1.7; word-break: break-word; }
-.message.user .bubble { background: var(--user-bg); border-bottom-right-radius: 4px; }
-.message.assistant .bubble { background: transparent; }
-.think { background: var(--think-bg); border-left: 3px solid var(--accent); padding: 8px 12px; margin: 8px 0; border-radius: 6px; font-size: 0.9em; color: var(--muted); }
-.branch-nav { margin-top: 6px; font-size: 12px; color: var(--muted); }
-.branch-nav button { background: none; border: 1px solid var(--border); color: var(--text); padding: 2px 8px; margin-right: 4px; border-radius: 6px; font-size: 12px; }
-.branch-nav button.active { background: var(--accent); color: #fff; }
+#search-box { flex: 1; min-width: 0; padding: 7px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; color: var(--text); font-size: 14px; height: 34px; outline: none; box-shadow: var(--shadow-sm); }
+#search-box:focus { border-color: var(--accent); }
+#do-search-btn { height: 34px; font-size: 13px; border-radius: 999px; flex: none; }
+#imports, #sessions, #search-results, #favorites { flex: 1; overflow-y: auto; padding: 2px 0 12px; }
+.session-item, .result-item, .import-item, .fav-item { position: relative; padding: 11px 12px; margin: 6px 10px; border-radius: 12px; cursor: pointer; background: var(--panel); border: 1px solid #EAE3D2; box-shadow: var(--shadow-sm); }
+.session-item:hover, .result-item:hover, .import-item:hover, .fav-item:hover { border-color: #DCD2B8; box-shadow: var(--shadow-md); }
+.session-item.active { background: var(--accent-soft); border-color: #B9C6E2; border-left: 3px solid var(--accent); }
+.session-item .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; padding-right: 22px; }
+.result-item .title, .fav-item .title { font-weight: 600; font-size: 14px; }
+.result-snippet { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.6; word-break: break-word; overflow-wrap: anywhere; }
+.import-item .name { font-weight: 600; font-size: 14px; padding-right: 22px; word-break: break-all; }
+.zip-badge { display: inline-block; background: var(--amber-soft); color: #8A5E10; font-size: 10.5px; font-weight: 700; border-radius: 5px; padding: 1px 6px; margin-right: 6px; vertical-align: 1px; }
+.meta { font-size: 12px; color: var(--weak); margin-top: 3px; }
+.item-del {
+  position: absolute; top: 8px; right: 8px;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: transparent; color: var(--weak); border: none; box-shadow: none;
+  font-size: 15px; line-height: 1; padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.item-del:hover { background: var(--danger-soft); color: var(--danger); }
+@media (hover: hover) {
+  .item-del { opacity: 0; }
+  .session-item:hover .item-del, .import-item:hover .item-del { opacity: 1; }
+}
+#main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+#chat-toolbar { padding: 10px 16px; border-bottom: 1px solid var(--border); display: none; align-items: center; gap: 8px; background: var(--bg); flex-wrap: wrap; }
+#current-title { flex: 1; min-width: 120px; font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 24px 16px; min-width: 0; }
+.message { display: flex; gap: 10px; margin-bottom: 22px; max-width: 780px; margin-left: auto; margin-right: auto; align-items: flex-start; }
+.message .avatar { width: 30px; height: 30px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; margin-top: 4px; }
+.message.assistant .avatar { background: var(--accent); color: #fff; }
+.message.user .avatar { background: #E8B93C; color: #5C4A12; }
+.message.user { flex-direction: row-reverse; max-width: 72%; }
+.msg-body { flex: 1; min-width: 0; }
+.message.user .msg-body { display: flex; flex-direction: column; align-items: flex-end; }
+.message .bubble { padding: 13px 16px; border-radius: 16px; line-height: 1.75; overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
+.message.user .bubble { background: var(--user-bg); border-bottom-right-radius: 5px; max-width: 100%; }
+.message.assistant .bubble { background: var(--panel); border: 1px solid #EAE3D2; box-shadow: var(--shadow-sm); border-top-left-radius: 5px; }
+.message .bubble p { margin: 0 0 10px; }
+.message .bubble p:last-child { margin-bottom: 0; }
+.message .bubble a { color: var(--accent); overflow-wrap: anywhere; }
+.message .bubble img { max-width: 100%; height: auto; border-radius: 8px; }
+.message .bubble h1, .message .bubble h2, .message .bubble h3, .message .bubble h4 { margin: 14px 0 8px; line-height: 1.4; }
+.message .bubble h1 { font-size: 19px; } .message .bubble h2 { font-size: 17px; } .message .bubble h3 { font-size: 16px; }
+.message .bubble ul, .message .bubble ol { padding-left: 22px; margin: 8px 0; }
+.message .bubble li { margin: 3px 0; }
+.message .bubble table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+.message .bubble th, .message .bubble td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+.message .bubble blockquote { border-left: 3px solid var(--border); color: var(--muted); padding-left: 12px; margin: 10px 0; }
+.think { background: var(--think-bg); border-left: 3px solid var(--accent); padding: 10px 12px; margin: 10px 0; border-radius: 8px; font-size: 0.9em; color: var(--muted); }
+.branch-nav { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.branch-nav button { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 3px 10px; margin-right: 0; border-radius: 999px; font-size: 12px; box-shadow: none; }
+.branch-nav button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 mark, .highlight { background: var(--highlight); padding: 0 2px; border-radius: 2px; }
-.empty { text-align: center; color: var(--muted); margin-top: 40px; padding: 20px; }
+.empty { text-align: center; color: var(--muted); margin-top: 48px; padding: 20px; line-height: 1.9; }
 .files { margin-top: 8px; }
-.file-item { display: inline-block; background: var(--panel); padding: 4px 8px; border-radius: 6px; margin-right: 6px; font-size: 13px; border: 1px solid var(--border); }
-pre { background: var(--code-bg); padding: 12px; border-radius: 8px; overflow-x: auto; border: 1px solid var(--border); }
-code { font-family: "SF Mono", "JetBrains Mono", Consolas, monospace; font-size: 13.5px; }
-.msg-actions { margin-top: 4px; font-size: 12px; color: var(--weak); display: none; }
+.file-item { display: inline-block; background: var(--panel); padding: 5px 10px; border-radius: 999px; margin: 2px 6px 2px 0; font-size: 13px; border: 1px solid var(--border); }
+pre { background: var(--code-bg); padding: 12px 14px; border-radius: 10px; overflow-x: auto; border: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font-size: 13.5px; line-height: 1.6; margin: 10px 0; }
+code { font-family: "SF Mono", "JetBrains Mono", Consolas, monospace; font-size: 13.5px; overflow-wrap: anywhere; }
+.message .bubble :not(pre) > code { background: var(--code-bg); padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+.msg-actions { margin-top: 6px; font-size: 12px; color: var(--weak); display: none; }
 .message:hover .msg-actions { display: block; }
-.msg-actions button { background: none; border: none; color: var(--muted); padding: 2px 6px; font-size: 12px; }
-.msg-actions button:hover { color: var(--accent); }
+.msg-actions button { background: none; border: none; color: var(--muted); padding: 2px 8px; font-size: 12px; box-shadow: none; border-radius: 6px; }
+.msg-actions button:hover { color: var(--accent); background: var(--hover); }
 img.inserted { max-width: 100%; border-radius: 8px; margin: 6px 0; display: block; }
-.fav-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
+.fav-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; box-shadow: none; }
 .fav-btn.active { color: #D4A017; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
 </style>
 </head>
 <body>
 <header>
   <button id="menu-btn">☰</button>
+  <div class="logo">DS</div>
   <h1>DS 本地查看器</h1>
+  <span class="subtitle">离线查看 DeepSeek 导出</span>
+  <div class="header-spacer"></div>
   <input type="file" id="zip-input" accept=".zip" multiple style="display:none">
-  <button id="import-btn">导入</button>
+  <button id="import-btn">＋ 导入</button>
 </header>
 <div class="layout">
   <div id="sidebar">
@@ -120,7 +196,7 @@ img.inserted { max-width: 100%; border-radius: 8px; margin: 6px 0; display: bloc
       <button id="export-md" class="secondary" style="display:none">MD</button>
       <button id="export-pdf" class="secondary" style="display:none">PDF</button>
       <button id="export-zip" class="secondary" style="display:none">ZIP</button>
-      <button id="del-session" class="secondary" style="display:none; color:#f66">删除</button>
+      <button id="del-session" class="danger" style="display:none">删除会话</button>
       <input type="file" id="img-input" accept="image/*" style="display:none">
     </div>
     <div id="chat"><div class="empty">导入 ZIP 后即可查看<br>支持多个文件隔离存储</div></div>
@@ -288,8 +364,12 @@ function renderSessions() {
     const div = document.createElement('div');
     div.className = 'session-item' + (currentSession?.key === s.key ? ' active' : '');
     const date = s.updated_at ? new Date(s.updated_at).toLocaleDateString() : '';
-    div.innerHTML = `<div class="title">${escape(s.title)}</div><div class="meta">${date} · ${s.messages?.length || 0} 条 · ${escape(s.importName || '')}</div>`;
+    div.innerHTML = `<div class="title">${escape(s.title)}</div><div class="meta">${date} · ${s.messages?.length || 0} 条 · ${escape(s.importName || '')}</div><button class="item-del" title="删除此会话">×</button>`;
     div.onclick = () => openSession(s);
+    div.querySelector('.item-del').onclick = ev => {
+      ev.stopPropagation();
+      deleteSessionByKey(s.key, s.title);
+    };
     box.appendChild(div);
   }
 }
@@ -305,11 +385,15 @@ function renderImports() {
     for (const imp of imps) {
       const div = document.createElement('div');
       div.className = 'import-item';
-      div.innerHTML = `<div class="name">${escape(imp.name)}</div><div class="meta">${new Date(imp.date).toLocaleString()} · ${imp.count} 个会话</div>`;
+      div.innerHTML = `<div class="name"><span class="zip-badge">ZIP</span>${escape(imp.name)}</div><div class="meta">${new Date(imp.date).toLocaleString()} · ${imp.count} 个会话</div><button class="item-del" title="删除这次导入">×</button>`;
       div.onclick = () => {
         currentImportFilter = imp.id;
         showTab('sessions');
         renderSessions();
+      };
+      div.querySelector('.item-del').onclick = ev => {
+        ev.stopPropagation();
+        deleteImport(imp.id, imp.name);
       };
       box.appendChild(div);
     }
@@ -372,7 +456,8 @@ function renderChat(highlightId) {
     const div = document.createElement('div');
     div.className = 'message ' + (msg.role === 'USER' ? 'user' : 'assistant');
     div.dataset.mid = id;
-    let html = '<div class="bubble">';
+    const avatar = msg.role === 'USER' ? '你' : 'DS';
+    let html = `<div class="avatar">${avatar}</div><div class="msg-body"><div class="bubble">`;
     for (const frag of msg.fragments || []) {
       if (frag.type === 'REQUEST' || frag.type === 'RESPONSE') {
         html += DOMPurify.sanitize(marked.parse(frag.content || ''));
@@ -394,6 +479,7 @@ function renderChat(highlightId) {
       });
       html += '</div>';
     }
+    html += '</div>'; // close .msg-body
     div.innerHTML = html;
     div.querySelectorAll('.branch-nav button').forEach(btn => {
       btn.onclick = () => switchBranch(parseInt(btn.dataset.id), msg.parent_id);
@@ -609,15 +695,58 @@ function insertImage(e) {
 }
 
 async function deleteCurrentSession() {
-  if (!currentSession || !confirm('删除当前会话？此操作只影响本地查看器数据。')) return;
-  const tx = db.transaction('sessions', 'readwrite');
-  tx.objectStore('sessions').delete(currentSession.key);
-  await new Promise(r => tx.oncomplete = r);
-  currentSession = null;
-  document.getElementById('chat').innerHTML = '<div class="empty">会话已删除</div>';
-  document.getElementById('chat-toolbar').style.display = 'none';
+  if (!currentSession) return;
+  await deleteSessionByKey(currentSession.key, currentSession.title);
+}
+
+// 删除单个会话（对话条目）：从 IndexedDB 删掉，并清理指向它的收藏
+async function deleteSessionByKey(key, title) {
+  if (!confirm(`删除会话「${title || '无标题'}」？此操作只影响本地查看器数据。`)) return;
+  await deleteSessionsFromDB([key]);
+  if (currentSession?.key === key) {
+    currentSession = null;
+    document.getElementById('chat').innerHTML = '<div class="empty">会话已删除</div>';
+    document.getElementById('chat-toolbar').style.display = 'none';
+  }
   await loadAll();
   renderSessions();
+}
+
+// 删除整个导入（一个 ZIP）：删掉它的导入记录和全部会话，并清理相关收藏
+async function deleteImport(importId, name) {
+  const keys = await new Promise(r => {
+    const tx = db.transaction('sessions', 'readonly');
+    const req = tx.objectStore('sessions').index('importId').getAllKeys(importId);
+    req.onsuccess = () => r(req.result || []);
+  });
+  if (!confirm(`删除导入「${name}」及其 ${keys.length} 个会话？此操作只影响本地查看器数据。`)) return;
+  await deleteSessionsFromDB(keys);
+  const tx2 = db.transaction('imports', 'readwrite');
+  tx2.objectStore('imports').delete(importId);
+  await new Promise(r => tx2.oncomplete = r);
+  if (currentImportFilter === importId) currentImportFilter = null;
+  if (currentSession?.importId === importId) {
+    currentSession = null;
+    document.getElementById('chat').innerHTML = '<div class="empty">该导入已删除</div>';
+    document.getElementById('chat-toolbar').style.display = 'none';
+  }
+  await loadAll();
+  renderSessions();
+  renderImports();
+}
+
+async function deleteSessionsFromDB(keys) {
+  if (!keys.length) return;
+  const tx = db.transaction('sessions', 'readwrite');
+  const store = tx.objectStore('sessions');
+  for (const k of keys) store.delete(k);
+  await new Promise(r => tx.oncomplete = r);
+  removeFavoritesForSessions(keys);
+}
+
+function removeFavoritesForSessions(keys) {
+  const set = new Set(keys);
+  saveFavorites(getFavorites().filter(f => !set.has(f.sessionKey)));
 }
 
 function downloadBlob(blob, name) {
