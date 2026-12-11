@@ -1,3 +1,6 @@
-完整的 index.html 资源请从本地压缩包或上一次对话中下载的 deepseek-android-viewer.zip 获取，放到 app/src/main/assets/index.html。
-
-仓库结构已完整，GitHub Action 可以构建 APK。
+构建说明
+- 仓库已有 Gradle Wrapper（gradlew、gradle/wrapper/，Gradle 8.5），GitHub Action 执行 ./gradlew assembleDebug，产物为 ds-viewer-apk。
+- app/src/main/assets/ 是完整查看器页面（index.html 约 29KB，来自 deepseek-android-viewer.zip），另含 manifest.json、sw.js、icon-192.png、icon-512.png。
+- jszip 3.10.1、marked 15.0.12、DOMPurify 3.0.8 已放在 assets 本地引用（jszip.min.js、marked.min.js、purify.min.js），没网也能导入 ZIP。
+- 启动图标 @mipmap/ic_launcher 由 icon-512.png 按 48/72/96/144/192 生成（res/mipmap-*/ic_launcher.png 与 ic_launcher_round.png）。
+- 压缩包里的 icon-192.jpg、icon-512.jpg 是多余副本，未放进仓库；README.md 是压缩包自带的说明，未采用。

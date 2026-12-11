@@ -1,1 +1,685 @@
-FULL_CONTENT_HERE
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DeepSeek 本地查看器</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#F6F4EF">
+<script src="./jszip.min.js"></script>
+<script src="./marked.min.js"></script><!-- marked v15.0.12, local copy of the unversioned jsdelivr URL -->
+<script src="./purify.min.js"></script>
+<style>
+:root {
+  --bg: #F6F4EF;
+  --sidebar: #EFECE5;
+  --panel: #FFFFFF;
+  --text: #2B2A27;
+  --muted: #6B675F;
+  --weak: #8A857C;
+  --accent: #3D5A99;
+  --accent-hover: #2E4475;
+  --user-bg: #E3EAF6;
+  --border: #E2DDD3;
+  --hover: #E8E4DB;
+  --think-bg: #F1EEE7;
+  --highlight: #F3E2A8;
+  --code-bg: #F1EEE7;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: system-ui, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--text); height: 100vh; overflow: hidden;
+  display: flex; flex-direction: column; font-size: 16px; line-height: 1.7;
+}
+header {
+  padding: 0 16px; height: 54px; background: var(--bg);
+  border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: center;
+}
+header h1 { font-size: 15px; font-weight: 600; flex: 1; }
+button { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+button:hover { background: var(--accent-hover); }
+button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+button.secondary:hover { background: var(--hover); }
+.layout { flex: 1; display: flex; overflow: hidden; }
+#sidebar { width: 280px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+@media (max-width: 700px) {
+  #sidebar { position: absolute; z-index: 10; height: 100%; transform: translateX(-100%); transition: transform .2s; }
+  #sidebar.open { transform: translateX(0); }
+  #menu-btn { display: block !important; }
+}
+#menu-btn { display: none; background: none; color: var(--text); font-size: 20px; padding: 0 8px; }
+.tab-bar { display: flex; border-bottom: 1px solid var(--border); }
+.tab-bar button { flex: 1; background: none; color: var(--muted); border-radius: 0; padding: 10px 0; font-size: 13px; }
+.tab-bar button.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+.search-row { display: flex; gap: 6px; align-items: center; margin: 8px 12px; }
+#search-box { flex: 1; padding: 6px 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; color: var(--text); font-size: 14px; height: 32px; }
+#do-search-btn { height: 32px; font-size: 13px; border-radius: 16px; }
+#imports, #sessions, #search-results, #favorites { flex: 1; overflow-y: auto; }
+.session-item, .result-item, .import-item, .fav-item { padding: 10px 12px; margin: 2px 8px; border-radius: 8px; cursor: pointer; }
+.session-item:hover, .result-item:hover, .import-item:hover, .fav-item:hover { background: var(--hover); }
+.session-item.active { background: var(--hover); border-left: 3px solid var(--accent); }
+.session-item .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.meta { font-size: 12px; color: var(--weak); margin-top: 2px; }
+#main { flex: 1; display: flex; flex-direction: column; }
+#chat-toolbar { padding: 8px 16px; border-bottom: 1px solid var(--border); display: none; align-items: center; gap: 8px; background: var(--bg); }
+#current-title { flex: 1; font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat { flex: 1; overflow-y: auto; padding: 24px 16px; }
+.message { margin-bottom: 22px; max-width: 760px; margin-left: auto; margin-right: auto; }
+.message.user { max-width: 72%; }
+.message .bubble { padding: 12px 16px; border-radius: 14px; line-height: 1.7; word-break: break-word; }
+.message.user .bubble { background: var(--user-bg); border-bottom-right-radius: 4px; }
+.message.assistant .bubble { background: transparent; }
+.think { background: var(--think-bg); border-left: 3px solid var(--accent); padding: 8px 12px; margin: 8px 0; border-radius: 6px; font-size: 0.9em; color: var(--muted); }
+.branch-nav { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.branch-nav button { background: none; border: 1px solid var(--border); color: var(--text); padding: 2px 8px; margin-right: 4px; border-radius: 6px; font-size: 12px; }
+.branch-nav button.active { background: var(--accent); color: #fff; }
+mark, .highlight { background: var(--highlight); padding: 0 2px; border-radius: 2px; }
+.empty { text-align: center; color: var(--muted); margin-top: 40px; padding: 20px; }
+.files { margin-top: 8px; }
+.file-item { display: inline-block; background: var(--panel); padding: 4px 8px; border-radius: 6px; margin-right: 6px; font-size: 13px; border: 1px solid var(--border); }
+pre { background: var(--code-bg); padding: 12px; border-radius: 8px; overflow-x: auto; border: 1px solid var(--border); }
+code { font-family: "SF Mono", "JetBrains Mono", Consolas, monospace; font-size: 13.5px; }
+.msg-actions { margin-top: 4px; font-size: 12px; color: var(--weak); display: none; }
+.message:hover .msg-actions { display: block; }
+.msg-actions button { background: none; border: none; color: var(--muted); padding: 2px 6px; font-size: 12px; }
+.msg-actions button:hover { color: var(--accent); }
+img.inserted { max-width: 100%; border-radius: 8px; margin: 6px 0; display: block; }
+.fav-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
+.fav-btn.active { color: #D4A017; }
+</style>
+</head>
+<body>
+<header>
+  <button id="menu-btn">☰</button>
+  <h1>DS 本地查看器</h1>
+  <input type="file" id="zip-input" accept=".zip" multiple style="display:none">
+  <button id="import-btn">导入</button>
+</header>
+<div class="layout">
+  <div id="sidebar">
+    <div class="tab-bar">
+      <button id="tab-sessions" class="active">会话</button>
+      <button id="tab-imports">导入记录</button>
+      <button id="tab-search">搜索结果</button>
+      <button id="tab-fav">收藏</button>
+    </div>
+    <div class="search-row">
+      <input type="text" id="search-box" placeholder="搜索关键词...">
+      <button id="do-search-btn">搜索</button>
+    </div>
+    <div id="sessions"></div>
+    <div id="imports" style="display:none"></div>
+    <div id="search-results" style="display:none"></div>
+    <div id="favorites" style="display:none"></div>
+  </div>
+  <div id="main">
+    <div id="chat-toolbar" style="padding:8px 16px; border-bottom:1px solid var(--border); display:none; align-items:center; gap:10px;">
+      <span id="current-title" style="flex:1; font-weight:600; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+      <button id="insert-img" class="secondary" style="display:none">插图</button>
+      <button id="export-md" class="secondary" style="display:none">MD</button>
+      <button id="export-pdf" class="secondary" style="display:none">PDF</button>
+      <button id="export-zip" class="secondary" style="display:none">ZIP</button>
+      <button id="del-session" class="secondary" style="display:none; color:#f66">删除</button>
+      <input type="file" id="img-input" accept="image/*" style="display:none">
+    </div>
+    <div id="chat"><div class="empty">导入 ZIP 后即可查看<br>支持多个文件隔离存储</div></div>
+  </div>
+</div>
+
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+const DB_NAME = 'ds-viewer-db';
+const DB_VER = 1;
+let db;
+let allSessions = []; // flat list with importId
+let currentSession = null;
+let currentPath = [];
+let currentImportFilter = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('imports')) {
+        d.createObjectStore('imports', { keyPath: 'id' });
+      }
+      if (!d.objectStoreNames.contains('sessions')) {
+        const s = d.createObjectStore('sessions', { keyPath: 'key' });
+        s.createIndex('importId', 'importId', { unique: false });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function init() {
+  db = await openDB();
+  await loadAll();
+  renderSessions();
+  renderImports();
+}
+
+async function loadAll() {
+  const tx = db.transaction('sessions', 'readonly');
+  const store = tx.objectStore('sessions');
+  allSessions = await new Promise(r => {
+    const req = store.getAll();
+    req.onsuccess = () => r(req.result || []);
+  });
+  allSessions.sort((a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0));
+}
+
+document.getElementById('import-btn').onclick = () => document.getElementById('zip-input').click();
+document.getElementById('zip-input').onchange = async e => {
+  for (const file of e.target.files) await importZip(file);
+  e.target.value = '';
+  await loadAll();
+  renderSessions();
+  renderImports();
+};
+
+document.getElementById('search-box').addEventListener('input', debounce(doSearch, 400));
+document.getElementById('search-box').addEventListener('keypress', e => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
+document.getElementById('do-search-btn').addEventListener('click', () => {
+  const input = document.getElementById('search-box');
+  input.blur(); // force commit value on mobile
+  setTimeout(doSearch, 50);
+});
+document.getElementById('tab-sessions').onclick = () => showTab('sessions');
+document.getElementById('tab-imports').onclick = () => showTab('imports');
+document.getElementById('tab-fav').onclick = () => { showTab('favorites'); renderFavorites(); };
+document.getElementById('menu-btn').onclick = () => document.getElementById('sidebar').classList.toggle('open');
+document.getElementById('export-md').onclick = exportMD;
+document.getElementById('export-pdf').onclick = exportPDF;
+document.getElementById('export-zip').onclick = exportZIP;
+document.getElementById('insert-img').onclick = () => document.getElementById('img-input').click();
+document.getElementById('img-input').onchange = insertImage;
+document.getElementById('del-session').onclick = deleteCurrentSession;
+
+function showTab(name) {
+  ['sessions','imports','search-results','favorites'].forEach(id => document.getElementById(id).style.display = 'none');
+  document.getElementById(name === 'search' ? 'search-results' : name).style.display = 'block';
+  document.querySelectorAll('.tab-bar button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + (name === 'search' ? 'search' : name)).classList.add('active');
+  // 不再在这里调用 doSearch，避免递归
+}
+
+async function importZip(file) {
+  const importId = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  const zip = await JSZip.loadAsync(file);
+  const sessions = [];
+  for (const [path, entry] of Object.entries(zip.files)) {
+    if (path.startsWith('chat_sessions/') && path.endsWith('.json') && !path.includes('_files')) {
+      try {
+        const data = JSON.parse(await entry.async('string'));
+        if (data.messages) sessions.push(data);
+      } catch (err) { console.warn('parse fail', path, err); }
+    }
+  }
+  // old format fallback
+  const old = zip.file('conversations.json');
+  if (old && sessions.length === 0) {
+    try {
+      const convs = JSON.parse(await old.async('string'));
+      if (Array.isArray(convs)) sessions.push(...convs.map(c => ({ ...c, id: c.id || Math.random().toString(36), title: c.title || '旧会话', messages: c.messages || [] })));
+    } catch {}
+  }
+  const tx = db.transaction(['imports', 'sessions'], 'readwrite');
+  tx.objectStore('imports').put({
+    id: importId,
+    name: file.name,
+    date: new Date().toISOString(),
+    count: sessions.length
+  });
+  const sStore = tx.objectStore('sessions');
+  for (const s of sessions) {
+    const key = importId + '::' + (s.id || Math.random().toString(36));
+    // pre-extract searchable text for reliable search
+    const searchableTexts = [];
+    for (const m of s.messages || []) {
+      let texts = [];
+      for (const f of m.fragments || []) {
+        if (f.content) texts.push(f.content);
+        if (f.queries) texts.push(...f.queries);
+        if (f.pattern) texts.push(f.pattern);
+      }
+      searchableTexts.push(texts.join('\n'));
+    }
+    sStore.put({
+      key,
+      importId,
+      importName: file.name,
+      id: s.id,
+      title: s.title || '无标题',
+      updated_at: s.updated_at,
+      current_message_id: s.current_message_id,
+      messages: s.messages,
+      messageMap: Object.fromEntries((s.messages || []).map(m => [m.id, m])),
+      childrenMap: buildChildren(s.messages || []),
+      searchableTexts  // parallel to messages
+    });
+  }
+  await new Promise(r => tx.oncomplete = r);
+}
+
+function buildChildren(messages) {
+  const map = {};
+  for (const m of messages) {
+    const p = m.parent_id ?? 'root';
+    if (!map[p]) map[p] = [];
+    map[p].push(m.id);
+  }
+  for (const k in map) map[k].sort((a, b) => b - a);
+  return map;
+}
+
+function renderSessions() {
+  const box = document.getElementById('sessions');
+  box.innerHTML = '';
+  const list = currentImportFilter
+    ? allSessions.filter(s => s.importId === currentImportFilter)
+    : allSessions;
+  if (!list.length) { box.innerHTML = '<div class="empty">还没有会话<br>点击右上角导入 ZIP</div>'; return; }
+  for (const s of list) {
+    const div = document.createElement('div');
+    div.className = 'session-item' + (currentSession?.key === s.key ? ' active' : '');
+    const date = s.updated_at ? new Date(s.updated_at).toLocaleDateString() : '';
+    div.innerHTML = `<div class="title">${escape(s.title)}</div><div class="meta">${date} · ${s.messages?.length || 0} 条 · ${escape(s.importName || '')}</div>`;
+    div.onclick = () => openSession(s);
+    box.appendChild(div);
+  }
+}
+
+function renderImports() {
+  const box = document.getElementById('imports');
+  const tx = db.transaction('imports', 'readonly');
+  tx.objectStore('imports').getAll().onsuccess = e => {
+    const imps = e.target.result || [];
+    box.innerHTML = '';
+    if (!imps.length) { box.innerHTML = '<div class="empty">暂无导入记录</div>'; return; }
+    imps.sort((a, b) => b.date.localeCompare(a.date));
+    for (const imp of imps) {
+      const div = document.createElement('div');
+      div.className = 'import-item';
+      div.innerHTML = `<div class="name">${escape(imp.name)}</div><div class="meta">${new Date(imp.date).toLocaleString()} · ${imp.count} 个会话</div>`;
+      div.onclick = () => {
+        currentImportFilter = imp.id;
+        showTab('sessions');
+        renderSessions();
+      };
+      box.appendChild(div);
+    }
+    const clear = document.createElement('div');
+    clear.className = 'import-item';
+    clear.innerHTML = '<div class="name" style="color:var(--accent)">显示全部</div>';
+    clear.onclick = () => { currentImportFilter = null; showTab('sessions'); renderSessions(); };
+    box.prepend(clear);
+  };
+}
+
+function openSession(s, highlightId = null) {
+  currentSession = s;
+  // 如果指定了要高亮的消息，就以它为叶节点构建路径；否则用会话默认分支
+  const leaf = highlightId != null ? highlightId : s.current_message_id;
+  currentPath = getPath(s, leaf);
+  // 如果是搜索跳转，再延伸到该分支的叶子
+  if (highlightId != null) {
+    let cur = highlightId;
+    while (true) {
+      const kids = s.childrenMap?.[cur] || [];
+      if (!kids.length) break;
+      cur = kids[0];
+      currentPath.push(cur);
+    }
+  }
+  document.getElementById('current-title').textContent = s.title;
+  document.getElementById('chat-toolbar').style.display = 'flex';
+  document.getElementById('export-md').style.display = 'inline-block';
+  document.getElementById('export-pdf').style.display = 'inline-block';
+  document.getElementById('export-zip').style.display = 'inline-block';
+  document.getElementById('insert-img').style.display = 'inline-block';
+  document.getElementById('del-session').style.display = 'inline-block';
+  document.getElementById('sidebar').classList.remove('open');
+  renderChat(highlightId);
+  renderSessions();
+}
+
+function getPath(session, leafId) {
+  const path = [];
+  let id = leafId;
+  const seen = new Set();
+  while (id != null && !seen.has(id)) {
+    seen.add(id);
+    path.push(id);
+    const msg = session.messageMap?.[id];
+    if (!msg) break;
+    id = msg.parent_id;
+  }
+  return path.reverse();
+}
+
+function renderChat(highlightId) {
+  const chat = document.getElementById('chat');
+  if (!currentSession) { chat.innerHTML = '<div class="empty">选择一个会话</div>'; return; }
+  chat.innerHTML = '';
+  for (const id of currentPath) {
+    const msg = currentSession.messageMap[id];
+    if (!msg) continue;
+    const div = document.createElement('div');
+    div.className = 'message ' + (msg.role === 'USER' ? 'user' : 'assistant');
+    div.dataset.mid = id;
+    let html = '<div class="bubble">';
+    for (const frag of msg.fragments || []) {
+      if (frag.type === 'REQUEST' || frag.type === 'RESPONSE') {
+        html += DOMPurify.sanitize(marked.parse(frag.content || ''));
+      } else if (frag.type === 'THINK') {
+        html += `<details class="think"><summary>思考 (${frag.elapsed_secs || '?'}s)</summary>${DOMPurify.sanitize(marked.parse(frag.content || ''))}</details>`;
+      } else if (frag.type === 'TEMPLATE_RESPONSE') {
+        html += `<div style="color:#f66">${escape(frag.content)}</div>`;
+      } else if (frag.type === 'FILE') {
+        html += '<div class="files">' + (frag.files || []).map(f => `<span class="file-item">${escape(f.file_name)}</span>`).join(' ') + '</div>';
+      }
+    }
+    html += '</div>';
+    const parent = msg.parent_id ?? 'root';
+    const siblings = currentSession.childrenMap[parent] || [];
+    if (siblings.length > 1) {
+      html += '<div class="branch-nav">分支: ';
+      siblings.forEach((sid, i) => {
+        html += `<button class="${sid === id ? 'active' : ''}" data-id="${sid}">${i + 1}</button>`;
+      });
+      html += '</div>';
+    }
+    div.innerHTML = html;
+    div.querySelectorAll('.branch-nav button').forEach(btn => {
+      btn.onclick = () => switchBranch(parseInt(btn.dataset.id), msg.parent_id);
+    });
+    chat.appendChild(div);
+  }
+  if (highlightId) {
+    const el = chat.querySelector(`[data-mid="${highlightId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const bubble = el.querySelector('.bubble');
+      if (bubble) {
+        bubble.style.boxShadow = '0 0 0 2px #ffd54f';
+        bubble.style.background = '#3a3a2a';
+        // 尝试高亮关键词
+        const q = (document.getElementById('search-box').value || '').trim();
+        if (q) {
+          const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+          bubble.innerHTML = bubble.innerHTML.replace(re, '<mark style="background:#ffd54f;color:#000;padding:0 2px;border-radius:2px;">$1</mark>');
+        }
+        setTimeout(() => {
+          bubble.style.boxShadow = '';
+          bubble.style.background = '';
+        }, 3000);
+      }
+    }
+  } else {
+    chat.scrollTop = chat.scrollHeight;
+  }
+}
+
+function switchBranch(newId, parentId) {
+  let newPath = getPath(currentSession, parentId);
+  newPath.push(newId);
+  let cur = newId;
+  while (true) {
+    const kids = currentSession.childrenMap[cur] || [];
+    if (!kids.length) break;
+    cur = kids[0];
+    newPath.push(cur);
+  }
+  currentPath = newPath;
+  renderChat();
+}
+
+function doSearch() {
+  const input = document.getElementById('search-box');
+  const q = (input.value || '').trim().toLowerCase();
+  const box = document.getElementById('search-results');
+  const sidebar = document.getElementById('sidebar');
+  if (sidebar) sidebar.classList.add('open');
+  showTab('search');
+  if (!q) { 
+    box.innerHTML = '<div class="empty">请输入关键词后点搜索<br>（当前输入框内容为空）</div>'; 
+    return; 
+  }
+  box.innerHTML = '<div class="empty">搜索中...（已加载 ' + allSessions.length + ' 个会话）</div>';
+  if (allSessions.length === 0) {
+    box.innerHTML = '<div class="empty">还没有导入任何数据<br>请先点右上角「导入」选择 ZIP</div>';
+    return;
+  }
+  const results = [];
+  try {
+    for (const s of allSessions) {
+      const msgs = s.messages || [];
+      for (let i = 0; i < msgs.length; i++) {
+        const m = msgs[i];
+        let matchedContent = '';
+        for (const f of m.fragments || []) {
+          const c = f.content || '';
+          if (c.toLowerCase().includes(q)) {
+            matchedContent = c;
+            break;
+          }
+          if (f.queries && f.queries.some(qq => (qq || '').toLowerCase().includes(q))) {
+            matchedContent = (f.queries || []).join(' ');
+            break;
+          }
+        }
+        if (!matchedContent && s.searchableTexts && s.searchableTexts[i] && s.searchableTexts[i].toLowerCase().includes(q)) {
+          matchedContent = s.searchableTexts[i];
+        }
+        if (!matchedContent && (s.title || '').toLowerCase().includes(q)) {
+          matchedContent = s.title;
+        }
+        if (matchedContent) {
+          results.push({ session: s, message: m, content: matchedContent });
+        }
+      }
+    }
+  } catch (err) {
+    console.error('search error', err);
+    box.innerHTML = '<div class="empty">搜索出错：' + escape(String(err.message || err)) + '</div>';
+    return;
+  }
+  box.innerHTML = '';
+  if (!results.length) { 
+    box.innerHTML = '<div class="empty">没有匹配的消息<br>已扫描 ' + allSessions.length + ' 个会话<br>关键词：「' + escape(q) + '」</div>'; 
+    return; 
+  }
+  const status = document.createElement('div');
+  status.className = 'empty';
+  status.style.padding = '8px 16px';
+  status.style.fontSize = '13px';
+  status.textContent = '找到 ' + results.length + ' 条匹配消息';
+  box.appendChild(status);
+  for (const r of results.slice(0, 100)) {
+    const div = document.createElement('div');
+    div.className = 'result-item';
+    const snippet = highlight(r.content || '', q);
+    div.innerHTML = `<div class="title">${escape(r.session.title)} <span style="color:var(--muted);font-weight:normal">· ${r.message.role === 'USER' ? '你' : 'DS'}</span>
+      <button class="fav-btn" data-key="${r.session.key}::${r.message.id}" title="收藏">☆</button></div>
+      <div class="result-snippet">${snippet}</div>`;
+    const favBtn = div.querySelector('.fav-btn');
+    if (isFavorite(r.session.key, r.message.id)) favBtn.textContent = '★';
+    favBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      toggleFavorite(r.session, r.message, r.content);
+      favBtn.textContent = isFavorite(r.session.key, r.message.id) ? '★' : '☆';
+    };
+    div.onclick = () => openSession(r.session, r.message.id);
+    box.appendChild(div);
+  }
+  if (results.length > 100) {
+    const more = document.createElement('div');
+    more.className = 'empty';
+    more.textContent = `仅显示前 100 条（共 ${results.length} 条）`;
+    box.appendChild(more);
+  }
+}
+
+function highlight(text, q) {
+  const idx = text.toLowerCase().indexOf(q);
+  if (idx < 0) return escape(text.slice(0, 80));
+  const start = Math.max(0, idx - 30);
+  const end = Math.min(text.length, idx + q.length + 50);
+  let snip = text.slice(start, end);
+  if (start > 0) snip = '…' + snip;
+  if (end < text.length) snip += '…';
+  const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  return escape(snip).replace(re, '<mark>$1</mark>');
+}
+
+function exportMD() {
+  if (!currentSession) return;
+  let md = `# ${currentSession.title}\n\n`;
+  for (const id of currentPath) {
+    const msg = currentSession.messageMap[id];
+    if (!msg) continue;
+    md += `## ${msg.role === 'USER' ? 'User' : 'DeepSeek'}\n\n`;
+    for (const f of msg.fragments || []) {
+      if (f.type === 'REQUEST' || f.type === 'RESPONSE') md += f.content + '\n\n';
+      if (f.type === 'THINK') md += `> 思考:\n> ${(f.content || '').replace(/\n/g, '\n> ')}\n\n`;
+    }
+  }
+  downloadBlob(new Blob([md], { type: 'text/markdown' }), `${safeName(currentSession.title)}.md`);
+}
+
+function exportPDF() {
+  if (!currentSession) return;
+  const w = window.open('', '_blank');
+  let html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escape(currentSession.title)}</title>
+  <style>body{font-family:system-ui,sans-serif;max-width:800px;margin:40px auto;line-height:1.7;color:#222}
+  h1{border-bottom:1px solid #ccc} h2{margin-top:1.5em;color:#444} pre{background:#f4f4f4;padding:12px;border-radius:6px}</style></head><body>
+  <h1>${escape(currentSession.title)}</h1>`;
+  for (const id of currentPath) {
+    const msg = currentSession.messageMap[id];
+    if (!msg) continue;
+    html += `<h2>${msg.role === 'USER' ? 'User' : 'DeepSeek'}</h2>`;
+    for (const f of msg.fragments || []) {
+      if (f.type === 'REQUEST' || f.type === 'RESPONSE') html += `<div>${DOMPurify.sanitize(marked.parse(f.content || ''))}</div>`;
+      if (f.type === 'THINK') html += `<blockquote style="color:#666;border-left:3px solid #4D6BFE;padding-left:12px">${DOMPurify.sanitize(marked.parse(f.content || ''))}</blockquote>`;
+    }
+  }
+  html += '</body></html>';
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => w.print(), 400);
+}
+
+async function exportZIP() {
+  if (!currentSession) return;
+  const zip = new JSZip();
+  let md = `# ${currentSession.title}\n\n`;
+  for (const id of currentPath) {
+    const msg = currentSession.messageMap[id];
+    if (!msg) continue;
+    md += `## ${msg.role === 'USER' ? 'User' : 'DeepSeek'}\n\n`;
+    for (const f of msg.fragments || []) {
+      if (f.type === 'REQUEST' || f.type === 'RESPONSE') md += (f.content || '') + '\n\n';
+    }
+  }
+  zip.file(`${safeName(currentSession.title)}.md`, md);
+  zip.file('session.json', JSON.stringify(currentSession, null, 2));
+  const blob = await zip.generateAsync({ type: 'blob' });
+  downloadBlob(blob, `${safeName(currentSession.title)}.zip`);
+}
+
+function insertImage(e) {
+  const file = e.target.files?.[0];
+  if (!file || !currentSession) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const chat = document.getElementById('chat');
+    const div = document.createElement('div');
+    div.className = 'message user';
+    div.innerHTML = `<div class="bubble"><img src="${reader.result}" style="max-width:100%;border-radius:8px;margin:4px 0" alt="inserted"></div>`;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+}
+
+async function deleteCurrentSession() {
+  if (!currentSession || !confirm('删除当前会话？此操作只影响本地查看器数据。')) return;
+  const tx = db.transaction('sessions', 'readwrite');
+  tx.objectStore('sessions').delete(currentSession.key);
+  await new Promise(r => tx.oncomplete = r);
+  currentSession = null;
+  document.getElementById('chat').innerHTML = '<div class="empty">会话已删除</div>';
+  document.getElementById('chat-toolbar').style.display = 'none';
+  await loadAll();
+  renderSessions();
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function safeName(s) { return String(s || 'untitled').replace(/[^\w\u4e00-\u9fa5]/g, '_').slice(0, 60); }
+
+const FAV_KEY = 'ds-viewer-favorites';
+function getFavorites() {
+  try { return JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch { return []; }
+}
+function saveFavorites(list) { localStorage.setItem(FAV_KEY, JSON.stringify(list)); }
+function isFavorite(sessionKey, msgId) {
+  return getFavorites().some(f => f.sessionKey === sessionKey && f.msgId === msgId);
+}
+function toggleFavorite(session, message, content) {
+  let list = getFavorites();
+  const idx = list.findIndex(f => f.sessionKey === session.key && f.msgId === message.id);
+  if (idx >= 0) list.splice(idx, 1);
+  else list.unshift({
+    sessionKey: session.key,
+    msgId: message.id,
+    title: session.title,
+    role: message.role,
+    snippet: (content || '').slice(0, 120),
+    added: Date.now()
+  });
+  saveFavorites(list);
+}
+function renderFavorites() {
+  const box = document.getElementById('favorites');
+  const list = getFavorites();
+  box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<div class="empty">还没有收藏<br>在搜索结果里点 ☆ 收藏</div>'; return; }
+  for (const f of list) {
+    const div = document.createElement('div');
+    div.className = 'fav-item';
+    div.innerHTML = `<div class="title">${escape(f.title)} · ${f.role === 'USER' ? '你' : 'DS'} <button class="fav-btn active" data-key="${f.sessionKey}::${f.msgId}">★</button></div>
+      <div class="meta">${escape(f.snippet)}</div>`;
+    div.querySelector('.fav-btn').onclick = (ev) => {
+      ev.stopPropagation();
+      let arr = getFavorites().filter(x => !(x.sessionKey === f.sessionKey && x.msgId === f.msgId));
+      saveFavorites(arr);
+      renderFavorites();
+    };
+    div.onclick = () => {
+      const s = allSessions.find(x => x.key === f.sessionKey);
+      if (s) openSession(s, f.msgId);
+    };
+    box.appendChild(div);
+  }
+}
+
+function escape(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c])); }
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+init();
+</script>
+</body>
+</html>
