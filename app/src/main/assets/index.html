@@ -125,7 +125,7 @@ button.danger:hover { background: #F6D9D5; }
 .message.user { flex-direction: row-reverse; max-width: 72%; }
 .msg-body { flex: 1; min-width: 0; }
 .message.user .msg-body { display: flex; flex-direction: column; align-items: flex-end; }
-.message .bubble { padding: 13px 16px; border-radius: 16px; line-height: 1.75; overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
+.message .bubble { padding: 13px 16px; border-radius: 16px; line-height: 1.75; overflow-wrap: anywhere; word-break: break-word; min-width: 0; user-select: text; -webkit-user-select: text; }
 .message.user .bubble { background: var(--user-bg); border-bottom-right-radius: 5px; max-width: 100%; }
 .message.assistant .bubble { background: var(--panel); border: 1px solid #EAE3D2; box-shadow: var(--shadow-sm); border-top-left-radius: 5px; }
 .message .bubble p { margin: 0 0 10px; }
@@ -150,10 +150,24 @@ mark, .highlight { background: var(--highlight); padding: 0 2px; border-radius: 
 pre { background: var(--code-bg); padding: 12px 14px; border-radius: 10px; overflow-x: auto; border: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font-size: 13.5px; line-height: 1.6; margin: 10px 0; }
 code { font-family: "SF Mono", "JetBrains Mono", Consolas, monospace; font-size: 13.5px; overflow-wrap: anywhere; }
 .message .bubble :not(pre) > code { background: var(--code-bg); padding: 2px 6px; border-radius: 6px; font-size: 13px; }
-.msg-actions { margin-top: 6px; font-size: 12px; color: var(--weak); display: none; }
-.message:hover .msg-actions { display: block; }
-.msg-actions button { background: none; border: none; color: var(--muted); padding: 2px 8px; font-size: 12px; box-shadow: none; border-radius: 6px; }
-.msg-actions button:hover { color: var(--accent); background: var(--hover); }
+.msg-actions { margin-top: 8px; font-size: 12px; color: var(--weak); display: none; gap: 6px; flex-wrap: wrap; }
+.message:hover .msg-actions { display: flex; }
+@media (hover: none) { .msg-actions { display: flex; } }
+.msg-actions button { background: var(--panel); border: 1px solid var(--border); color: var(--muted); padding: 3px 11px; font-size: 12px; box-shadow: none; border-radius: 999px; }
+.msg-actions button:hover { color: var(--accent); border-color: #B9C6E2; background: var(--panel); }
+.msg-actions button.del { color: var(--danger); }
+.msg-actions button.active { color: #B8860B; border-color: #E8C86A; }
+.edit-area { width: 100%; min-height: 120px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 10px; font: inherit; font-size: 14.5px; line-height: 1.7; background: #fff; color: var(--text); resize: vertical; outline: none; }
+.edit-btns { display: flex; gap: 8px; margin-top: 8px; }
+.sel-box { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--weak); flex: none; margin-top: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: transparent; background: transparent; }
+.message.selected .sel-box { background: var(--accent); border-color: var(--accent); color: #fff; }
+.message.selected .bubble { outline: 2px solid var(--accent); outline-offset: 1px; }
+.message.selectable { cursor: pointer; }
+#select-bar { display: none; align-items: center; gap: 10px; padding: 8px 16px; background: var(--amber-soft); border-bottom: 1px solid var(--border); font-size: 13.5px; flex-wrap: wrap; }
+#select-bar button { padding: 5px 14px; }
+#multi-select-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+#toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(8px); background: #2B2A27; color: #fff; padding: 9px 18px; border-radius: 999px; font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; box-shadow: var(--shadow-md); }
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 img.inserted { max-width: 100%; border-radius: 8px; margin: 6px 0; display: block; }
 .fav-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; box-shadow: none; }
 .fav-btn.active { color: #D4A017; }
@@ -197,11 +211,18 @@ img.inserted { max-width: 100%; border-radius: 8px; margin: 6px 0; display: bloc
       <button id="export-pdf" class="secondary" style="display:none">PDF</button>
       <button id="export-zip" class="secondary" style="display:none">ZIP</button>
       <button id="del-session" class="danger" style="display:none">删除会话</button>
+      <button id="multi-select-btn" class="secondary" style="display:none">多选</button>
       <input type="file" id="img-input" accept="image/*" style="display:none">
+    </div>
+    <div id="select-bar" style="display:none">
+      <span>已选 <span id="sel-count">0</span> 条</span>
+      <button id="fav-selected">收藏所选</button>
+      <button id="cancel-select" class="secondary">取消</button>
     </div>
     <div id="chat"><div class="empty">导入 ZIP 后即可查看<br>支持多个文件隔离存储</div></div>
   </div>
 </div>
+<div id="toast"></div>
 
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
@@ -275,12 +296,17 @@ document.getElementById('export-zip').onclick = exportZIP;
 document.getElementById('insert-img').onclick = () => document.getElementById('img-input').click();
 document.getElementById('img-input').onchange = insertImage;
 document.getElementById('del-session').onclick = deleteCurrentSession;
+document.getElementById('multi-select-btn').onclick = () => setSelectMode(!selectionMode);
+document.getElementById('fav-selected').onclick = favSelected;
+document.getElementById('cancel-select').onclick = () => setSelectMode(false);
 
 function showTab(name) {
   ['sessions','imports','search-results','favorites'].forEach(id => document.getElementById(id).style.display = 'none');
   document.getElementById(name === 'search' ? 'search-results' : name).style.display = 'block';
   document.querySelectorAll('.tab-bar button').forEach(b => b.classList.remove('active'));
-  document.getElementById('tab-' + (name === 'search' ? 'search' : name)).classList.add('active');
+  // 注意：收藏页签的按钮 id 是 tab-fav，不是 tab-favorites
+  const tabId = name === 'search' ? 'tab-search' : name === 'favorites' ? 'tab-fav' : 'tab-' + name;
+  document.getElementById(tabId)?.classList.add('active');
   // 不再在这里调用 doSearch，避免递归
 }
 
@@ -427,6 +453,14 @@ function openSession(s, highlightId = null) {
   document.getElementById('export-zip').style.display = 'inline-block';
   document.getElementById('insert-img').style.display = 'inline-block';
   document.getElementById('del-session').style.display = 'inline-block';
+  document.getElementById('multi-select-btn').style.display = 'inline-block';
+  // 换会话时退出多选模式
+  if (selectionMode) {
+    selectionMode = false;
+    selectedMsgIds.clear();
+    document.getElementById('select-bar').style.display = 'none';
+    document.getElementById('multi-select-btn').classList.remove('active');
+  }
   document.getElementById('sidebar').classList.remove('open');
   renderChat(highlightId);
   renderSessions();
@@ -450,14 +484,20 @@ function renderChat(highlightId) {
   const chat = document.getElementById('chat');
   if (!currentSession) { chat.innerHTML = '<div class="empty">选择一个会话</div>'; return; }
   chat.innerHTML = '';
+  if (!currentPath.length) { chat.innerHTML = '<div class="empty">这个会话没有消息了</div>'; return; }
   for (const id of currentPath) {
     const msg = currentSession.messageMap[id];
     if (!msg) continue;
     const div = document.createElement('div');
     div.className = 'message ' + (msg.role === 'USER' ? 'user' : 'assistant');
+    if (selectionMode) {
+      div.classList.add('selectable');
+      if (selectedMsgIds.has(id)) div.classList.add('selected');
+    }
     div.dataset.mid = id;
     const avatar = msg.role === 'USER' ? '你' : 'DS';
-    let html = `<div class="avatar">${avatar}</div><div class="msg-body"><div class="bubble">`;
+    let html = (selectionMode ? `<div class="sel-box">${selectedMsgIds.has(id) ? '✓' : ''}</div>` : '')
+      + `<div class="avatar">${avatar}</div><div class="msg-body"><div class="bubble">`;
     for (const frag of msg.fragments || []) {
       if (frag.type === 'REQUEST' || frag.type === 'RESPONSE') {
         html += DOMPurify.sanitize(marked.parse(frag.content || ''));
@@ -479,10 +519,37 @@ function renderChat(highlightId) {
       });
       html += '</div>';
     }
+    if (!selectionMode) {
+      const fav = isFavorite(currentSession.key, id);
+      html += `<div class="msg-actions"><button data-act="edit">编辑</button><button data-act="copy">复制</button><button data-act="fav" class="${fav ? 'active' : ''}">${fav ? '★ 已收藏' : '☆ 收藏'}</button><button data-act="del" class="del">删除</button></div>`;
+    }
     html += '</div>'; // close .msg-body
     div.innerHTML = html;
+    if (selectionMode) {
+      div.onclick = e => {
+        if (e.target.closest('button, a')) return;
+        toggleMsgSelect(id, div);
+      };
+    }
     div.querySelectorAll('.branch-nav button').forEach(btn => {
       btn.onclick = () => switchBranch(parseInt(btn.dataset.id), msg.parent_id);
+    });
+    div.querySelectorAll('.msg-actions button').forEach(btn => {
+      btn.onclick = ev => {
+        ev.stopPropagation();
+        const act = btn.dataset.act;
+        if (act === 'edit') startEditMessage(id, div);
+        else if (act === 'copy') copyMessage(msg);
+        else if (act === 'fav') {
+          toggleFavorite(currentSession, msg, getMessageText(msg));
+          renderFavorites();
+          const on = isFavorite(currentSession.key, id);
+          btn.textContent = on ? '★ 已收藏' : '☆ 收藏';
+          btn.classList.toggle('active', on);
+          toast(on ? '已收藏' : '已取消收藏');
+        }
+        else if (act === 'del') deleteMessage(id);
+      };
     });
     chat.appendChild(div);
   }
@@ -692,6 +759,167 @@ function insertImage(e) {
   };
   reader.readAsDataURL(file);
   e.target.value = '';
+}
+
+// ---- 单条消息操作：编辑 / 复制 / 删除 / 收藏（含多选）----
+let selectionMode = false;
+const selectedMsgIds = new Set();
+
+function getTextFragments(msg) {
+  return (msg.fragments || []).filter(f => f.type === 'REQUEST' || f.type === 'RESPONSE');
+}
+function getMessageText(msg) {
+  return getTextFragments(msg).map(f => f.content || '').join('\n\n');
+}
+function buildSearchableText(msg) {
+  const texts = [];
+  for (const f of msg.fragments || []) {
+    if (f.content) texts.push(f.content);
+    if (f.queries) texts.push(...f.queries);
+    if (f.pattern) texts.push(f.pattern);
+  }
+  return texts.join('\n');
+}
+function saveSession(session) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('sessions', 'readwrite');
+    tx.objectStore('sessions').put(session);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+}
+async function copyMessage(msg) {
+  const text = getMessageText(msg);
+  if (!text) { toast('这条消息没有可复制的文本'); return; }
+  const ok = await copyText(text);
+  toast(ok ? '已复制' : '复制失败，请长按选中文本复制');
+}
+function startEditMessage(id, div) {
+  const msg = currentSession.messageMap[id];
+  if (!msg) return;
+  const bubble = div.querySelector('.bubble');
+  const text = getMessageText(msg);
+  bubble.innerHTML = `<textarea class="edit-area">${escape(text)}</textarea><div class="edit-btns"><button class="save-edit">保存</button><button class="cancel-edit secondary">取消</button></div>`;
+  const ta = bubble.querySelector('.edit-area');
+  ta.focus();
+  ta.style.height = Math.min(ta.scrollHeight, 400) + 'px';
+  bubble.querySelector('.save-edit').onclick = () => saveMessageEdit(id, ta.value);
+  bubble.querySelector('.cancel-edit').onclick = () => renderChat();
+}
+async function saveMessageEdit(id, newText) {
+  const msg = currentSession.messageMap[id];
+  if (!msg) return;
+  const frags = getTextFragments(msg);
+  if (frags.length) {
+    frags[0].content = newText;
+    msg.fragments = msg.fragments.filter(f => f === frags[0] || (f.type !== 'REQUEST' && f.type !== 'RESPONSE'));
+  } else {
+    msg.fragments.push({ type: msg.role === 'USER' ? 'REQUEST' : 'RESPONSE', content: newText });
+  }
+  const idx = currentSession.messages.findIndex(m => m.id === id);
+  if (idx >= 0) currentSession.searchableTexts[idx] = buildSearchableText(msg);
+  await saveSession(currentSession);
+  renderChat();
+  renderSessions();
+  toast('已保存');
+}
+async function deleteMessage(id) {
+  const msg = currentSession.messageMap[id];
+  if (!msg) return;
+  const doomed = new Set();
+  const stack = [id];
+  while (stack.length) {
+    const cur = stack.pop();
+    if (doomed.has(cur)) continue;
+    doomed.add(cur);
+    for (const kid of currentSession.childrenMap[cur] || []) stack.push(kid);
+  }
+  const replyCount = doomed.size - 1;
+  if (!confirm(replyCount > 0 ? `删除这条消息及其下面的 ${replyCount} 条回复？此操作只影响本地查看器数据。` : '删除这条消息？此操作只影响本地查看器数据。')) return;
+  const kept = [];
+  const keptTexts = [];
+  currentSession.messages.forEach((m, i) => {
+    if (!doomed.has(m.id)) { kept.push(m); keptTexts.push(currentSession.searchableTexts[i] || ''); }
+  });
+  currentSession.messages = kept;
+  currentSession.searchableTexts = keptTexts;
+  currentSession.messageMap = Object.fromEntries(kept.map(m => [m.id, m]));
+  currentSession.childrenMap = buildChildren(kept);
+  if (doomed.has(currentSession.current_message_id)) {
+    currentSession.current_message_id = msg.parent_id ?? null;
+  }
+  currentPath = currentSession.current_message_id ? getPath(currentSession, currentSession.current_message_id) : [];
+  let cur = currentSession.current_message_id;
+  while (cur) {
+    const kids = currentSession.childrenMap[cur] || [];
+    if (!kids.length) break;
+    cur = kids[0];
+    currentPath.push(cur);
+  }
+  saveFavorites(getFavorites().filter(f => !(f.sessionKey === currentSession.key && doomed.has(f.msgId))));
+  await saveSession(currentSession);
+  renderChat();
+  renderSessions();
+  renderFavorites();
+  toast('已删除');
+}
+function setSelectMode(on) {
+  selectionMode = on;
+  selectedMsgIds.clear();
+  document.getElementById('multi-select-btn').classList.toggle('active', on);
+  document.getElementById('select-bar').style.display = on ? 'flex' : 'none';
+  document.getElementById('sel-count').textContent = '0';
+  renderChat();
+}
+function toggleMsgSelect(id, div) {
+  if (selectedMsgIds.has(id)) {
+    selectedMsgIds.delete(id);
+    div.classList.remove('selected');
+    div.querySelector('.sel-box').textContent = '';
+  } else {
+    selectedMsgIds.add(id);
+    div.classList.add('selected');
+    div.querySelector('.sel-box').textContent = '✓';
+  }
+  document.getElementById('sel-count').textContent = selectedMsgIds.size;
+}
+function favSelected() {
+  if (!currentSession || !selectedMsgIds.size) { toast('请先选几条消息'); return; }
+  let added = 0;
+  for (const id of selectedMsgIds) {
+    if (isFavorite(currentSession.key, id)) continue;
+    const msg = currentSession.messageMap[id];
+    if (!msg) continue;
+    toggleFavorite(currentSession, msg, getMessageText(msg));
+    added++;
+  }
+  renderFavorites();
+  setSelectMode(false);
+  toast(added ? `已收藏 ${added} 条` : '所选都已收藏过了');
 }
 
 async function deleteCurrentSession() {
