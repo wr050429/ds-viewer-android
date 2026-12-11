@@ -1,6 +1,9 @@
 构建说明
 - 仓库已有 Gradle Wrapper（gradlew、gradle/wrapper/，Gradle 8.5），GitHub Action 执行 ./gradlew assembleDebug，产物为 ds-viewer-apk。
+- 构建后用 apksigner 校验签名（v1 + v2 都要通过），未签名或签名不全的包不会放行。
+- 每次推送都会重新构建；对外发布的安装包在 Releases 里，直接下载 app-debug.apk 就能装，不用解压、不用登录。
 - app/src/main/assets/ 是完整查看器页面（index.html 约 29KB，来自 deepseek-android-viewer.zip），另含 manifest.json、sw.js、icon-192.png、icon-512.png。
 - jszip 3.10.1、marked 15.0.12、DOMPurify 3.0.8 已放在 assets 本地引用（jszip.min.js、marked.min.js、purify.min.js），没网也能导入 ZIP。
 - 启动图标 @mipmap/ic_launcher 由 icon-512.png 按 48/72/96/144/192 生成（res/mipmap-*/ic_launcher.png 与 ic_launcher_round.png）。
 - 压缩包里的 icon-192.jpg、icon-512.jpg 是多余副本，未放进仓库；README.md 是压缩包自带的说明，未采用。
+- 注意：debug 包每次构建的签名可能不同，新版装不上时先卸载旧版再装。
