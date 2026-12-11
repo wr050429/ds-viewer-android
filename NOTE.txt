@@ -1,0 +1,3 @@
+完整的 index.html 资源请从本地压缩包或上一次对话中下载的 deepseek-android-viewer.zip 获取，放到 app/src/main/assets/index.html。
+
+仓库结构已完整，GitHub Action 可以构建 APK。
